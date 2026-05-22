@@ -1,3 +1,26 @@
+def deployToEnv (String namespace, String envLabel) {
+  env.NAMESPACE = namespace
+  sh '''
+      echo "*****************Deploying to ${envLabel} Environment*****************************"
+      echo "Deploying in the namespace: ${NAMESPACE}"
+      kubectl get  pods -n ${NAMESPACE}
+      #substitute variables in the manifest files
+      sed -i "s|\\${NAMESPACE}|${NAMESPACE}|g" k8s/*yaml
+      sed -i "s|\\${IMAGE_NAME}|${IMAGE_NAME}|g" k8s/deploy.yaml
+      sed -i "s|\\${IMAGE_TAG}|${GIT_COMMIT}|g" k8s/deploy.yaml
+      echo "Applying Kubernetes manifests in ${envLabel} namespace"
+      kubectl apply -f k8s/
+      echo "Deployment to ${envLabel} Environment completed successfully!"
+    '''
+}
+def gkeAuth (String clusterName, String clusterZone, String clusterProject) {
+  sh """
+      echo "*****************Authenticating to GKE Cluster*****************************"
+      gcloud container clusters get-credentials ${clusterName} --zone ${clusterZone} --project ${clusterProject}
+      echo "*****************Validating the cluster access*****************************"
+      kubectl get nodes
+    """
+}
 pipeline {
   agent {
     label 'k8s-slave'
@@ -11,11 +34,23 @@ pipeline {
     REGISTRY_URL =  "docker.io"
     IMAGE_REPOSITORY = "dileepdocker5535/i27-ui-microservice"
     REGISTRY_CREDENTIALS = credentials('docker_creds')
+    
     // kubernetes Dev Cluser Details
     DEV_CLUSTER_NAME = "np-cluster"
     DEV_CLUSTER_ZONE = "us-east4-a"
-    DEV_CLUSTER_PROJECT = "dileepk8s-495003"
+    DEV_PROJECT_ID = "dileepk8s-495003"
      // kubernetes Test Cluser Details
+    TEST_CLUSTER_NAME = "np-cluster"
+    TEST_CLUSTER_ZONE = "us-east4-a"
+    TEST_PROJECT_ID = "dileepk8s-495003"
+     // kubernetes Stage Cluser Details
+     STAGE_CLUSTER_NAME = "np-cluster"
+     STAGE_CLUSTER_ZONE = "us-east4-a"
+     STAGE_PROJECT_ID = "dileepk8s-495003"
+      // kubernetes Prod Cluser Details
+    PROD_CLUSTER_NAME = "np-cluster"
+    PROD_CLUSTER_ZONE = "us-east4-a"
+    PROD_PROJECT_ID = "dileepk8s-495003"
   }
   //prepareing the tag for the image to be built
   stages {
@@ -114,7 +149,7 @@ pipeline {
         script {
           sh """
           echo "*****************Authenticating to GKE Cluster*****************************"
-          gcloud container clusters get-credentials ${env.DEV_CLUSTER_NAME} --zone ${env.DEV_CLUSTER_ZONE} --project ${env.DEV_CLUSTER_PROJECT}
+          gcloud container clusters get-credentials ${env.DEV_CLUSTER_NAME} --zone ${env.DEV_CLUSTER_ZONE} --project ${env.DEV_PROJECT_ID}
           echo "*****************Validating the cluster access*****************************"
           kubectl get nodes
           """
@@ -134,19 +169,11 @@ pipeline {
       }
       steps {
         script {
-          env.NAMESPACE = "i27-helpdesk-dev"
-          sh '''
-          echo "*****************Deploying to Dev Environment*****************************"
-          echo "Deploying in the namespace: ${NAMESPACE}"
-          kubectl get  pods -n ${NAMESPACE}
-          #substitute variables in the manifest files
-          sed -i "s|\\${NAMESPACE}|${NAMESPACE}|g" k8s/*yaml
-          sed -i "s|\\${IMAGE_NAME}|${IMAGE_NAME}|g" k8s/deploy.yaml
-          sed -i "s|\\${IMAGE_TAG}|${GIT_COMMIT}|g" k8s/deploy.yaml
-          echo "Applying Kubernetes manifests in dev namespace"
-          kubectl apply -f k8s/
-          echo "Deployment to Dev Environment completed successfully!"
-          '''
+          //calling auth function to authenticate to the cluster
+          //String clusterName, String clusterZone, String clusterProject
+          gkeAuth(env.DEV_CLUSTER_NAME, env.DEV_CLUSTER_ZONE, env.DEV_PROJECT_ID)
+          //calling deployToEnv function to deploy the application into dev environment
+          deployToEnv("i27-helpdesk-dev", "Dev")
         }
       }
     }
@@ -163,19 +190,8 @@ pipeline {
       }
       steps {
         script {
-          env.NAMESPACE = "i27-helpdesk-test"
-          sh '''
-          echo "*****************Deploying to Test Environment*****************************"
-          echo "Deploying in the namespace: ${NAMESPACE}"
-          kubectl get  pods -n ${NAMESPACE}
-          #substitute variables in the manifest files
-          sed -i "s|\\${NAMESPACE}|${NAMESPACE}|g" k8s/*yaml
-          sed -i "s|\\${IMAGE_NAME}|${IMAGE_NAME}|g" k8s/deploy.yaml
-          sed -i "s|\\${IMAGE_TAG}|${GIT_COMMIT}|g" k8s/deploy.yaml
-          echo "Applying Kubernetes manifests in test namespace"
-          kubectl apply -f k8s/
-          echo "Deployment to Test Environment completed successfully!"
-          '''
+          gkeAuth(env.TEST_CLUSTER_NAME, env.TEST_CLUSTER_ZONE, env.TEST_PROJECT_ID)
+          deployToEnv("i27-helpdesk-test", "Test")
         }
       }
     }
@@ -196,19 +212,8 @@ pipeline {
       }
       steps {
         script {
-          env.NAMESPACE = "i27-helpdesk-stage"
-          sh '''
-          echo "*****************Deploying to Stage Environment*****************************"
-          echo "Deploying in the namespace: ${NAMESPACE}"
-          kubectl get  pods -n ${NAMESPACE}
-          #substitute variables in the manifest files
-          sed -i "s|\\${NAMESPACE}|${NAMESPACE}|g" k8s/*yaml
-          sed -i "s|\\${IMAGE_NAME}|${IMAGE_NAME}|g" k8s/deploy.yaml
-          sed -i "s|\\${IMAGE_TAG}|${GIT_COMMIT}|g" k8s/deploy.yaml
-          echo "Applying Kubernetes manifests in stage namespace"
-          kubectl apply -f k8s/
-          echo "Deployment to Stage Environment completed successfully!"
-          '''
+          gkeAuth(env.STAGE_CLUSTER_NAME, env.STAGE_CLUSTER_ZONE, env.STAGE_PROJECT_ID)
+          deployToEnv("i27-helpdesk-stage", "Stage")
         }
       }
     }
@@ -230,19 +235,8 @@ pipeline {
       }
       steps {
         script {
-          env.NAMESPACE = "i27-helpdesk-prod"
-          sh '''
-          echo "*****************Deploying to Prod Environment*****************************"
-          echo "Deploying in the namespace: ${NAMESPACE}"
-          kubectl get  pods -n ${NAMESPACE}
-          #substitute variables in the manifest files
-          sed -i "s|\\${NAMESPACE}|${NAMESPACE}|g" k8s/*yaml
-          sed -i "s|\\${IMAGE_NAME}|${IMAGE_NAME}|g" k8s/deploy.yaml
-          sed -i "s|\\${IMAGE_TAG}|${GIT_COMMIT}|g" k8s/deploy.yaml
-          echo "Applying Kubernetes manifests in prod namespace"
-          kubectl apply -f k8s/
-          echo "Deployment to Prod Environment completed successfully!"
-          '''
+          gkeAuth(env.PROD_CLUSTER_NAME, env.PROD_CLUSTER_ZONE, env.PROD_PROJECT_ID)
+          deployToEnv("i27-helpdesk-prod", "Prod")
         }
       }
     }
