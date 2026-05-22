@@ -139,7 +139,7 @@ pipeline {
       //kubectl should be configured to access the cluster
       //slave should be having confige file to connect the cluster
     //}
-    stage ('GKE AUTH') {
+   // stage ('GKE AUTH') {
       when {
         expression {
           return params.TRAGET_ENV == 'dev'
@@ -240,7 +240,7 @@ pipeline {
         }
       }
     }
-  }
+  //}
   post {
     always {
       cleanWs()
