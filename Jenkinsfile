@@ -139,23 +139,23 @@ pipeline {
       //kubectl should be configured to access the cluster
       //slave should be having confige file to connect the cluster
     //}
-   // stage ('GKE AUTH') {
-      when {
-        expression {
-          return params.TRAGET_ENV == 'dev'
-        }
-      }
-      steps {
-        script {
-          sh """
-          echo "*****************Authenticating to GKE Cluster*****************************"
-          gcloud container clusters get-credentials ${env.DEV_CLUSTER_NAME} --zone ${env.DEV_CLUSTER_ZONE} --project ${env.DEV_PROJECT_ID}
-          echo "*****************Validating the cluster access*****************************"
-          kubectl get nodes
-          """
-        }
-      }
-    }
+    // stage ('GKE AUTH') {
+    //   when {
+    //     expression {
+    //       return params.TRAGET_ENV == 'dev'
+    //     }
+    //   }
+    //   steps {
+    //     script {
+    //       sh """
+    //       echo "*****************Authenticating to GKE Cluster*****************************"
+    //       gcloud container clusters get-credentials ${env.DEV_CLUSTER_NAME} --zone ${env.DEV_CLUSTER_ZONE} --project ${env.DEV_PROJECT_ID}
+    //       echo "*****************Validating the cluster access*****************************"
+    //       kubectl get nodes
+    //       """
+    //     }
+    //   }
+    // }
     stage ('Deploy To Dev Environment') {
       //Gke cluster should be available
       //kubectl should be configured to access the cluster
@@ -235,12 +235,11 @@ pipeline {
       }
       steps {
         script {
-          gkeAuth(env.PROD_CLUSTER_NAME, env.PROD_CLUSTER_ZONE, env.PROD_PROJECT_ID)
           deployToEnv("i27-helpdesk-prod", "Prod")
         }
       }
     }
-  //}
+  }
   post {
     always {
       cleanWs()
